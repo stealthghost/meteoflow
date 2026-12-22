@@ -10,7 +10,7 @@ for (const [file, type] of Object.entries({
   "app.js": "text/javascript",
   "style.css": "text/css",
   "dm.ttf": "font/ttf",
-  "lake.webp": "image/webp",
+  "clouds.webp": "image/webp",
   "OFL.txt": "text/plain",
 })) {
   files.set(file === "index.html" ? "/" : "/" + file, {

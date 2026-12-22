@@ -46,11 +46,34 @@
   <div id="status" role="status">Loading forecast…</div>
   <main hidden>
     <section id="hero">
+      <div id="sky" aria-hidden="true"></div>
+      <template id="sky-layer">
+        <div class="sky">
+          <div class="orb"></div>
+          <div class="particles"></div>
+          <div class="clouds"></div>
+          <div class="clouds near"></div>
+        </div>
+      </template>
       <h1><i data-icon="pin"></i><span id="city"></span></h1>
       <div id="date"></div>
       <div id="current"></div>
       <div id="sun"></div>
     </section>
+    <section id="day-picker" aria-label="7-day forecast slider">
+      <button id="earlier" data-icon="prev" aria-label="Previous day"></button>
+      <div
+        id="day-track"
+        role="slider"
+        tabindex="0"
+        aria-label="Forecast day"
+        aria-valuemin="0"
+        aria-valuemax="6"
+        aria-valuenow="0"
+      ></div>
+      <button id="later" data-icon="next" aria-label="Next day"></button>
+    </section>
+    <div id="details"></div>
     <section id="hourly">
       <h2>
         <i data-icon="clock"></i>Hourly forecast
@@ -63,7 +86,6 @@
       <h2><i data-icon="calendar"></i>7-day forecast</h2>
       <div id="days"></div>
     </section>
-    <div id="details"></div>
   </main>
   <footer>
     Weather data by <a href="https://open-meteo.com/">Open-Meteo</a> · Locations

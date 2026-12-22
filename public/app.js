@@ -89,6 +89,7 @@ let place = JSON.parse(localStorage.city || "null") || {
 };
 let data,
   hour,
+  availableHours,
   offset = 0;
 let fahrenheit = localStorage.unit === "F";
 const temp = (c) => Math.round(fahrenheit ? c * 1.8 + 32 : c) + "°";
@@ -101,12 +102,102 @@ const clock = (time) => local(time, { hour: "numeric", minute: "2-digit" });
 const pop = (value) =>
   `<span class="pop"><svg width="10" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="${paths.drop}"/></svg>${value ?? "–"}%</span>`;
 const compact = matchMedia("(max-width:650px)");
+const dayTrack = $("#day-track");
+let selectedDay = 0;
+let drag = null;
+
+function renderDayTrack() {
+  const daily = data.daily;
+  const labels = daily.time.map((time, index) => {
+    const weekday = index ? local(time + 43200, { weekday: "short" }) : "Today";
+    const date = local(time + 43200, { month: "short", day: "numeric" });
+    return `<span class="day-stop">${weather(daily.weather_code[index])}
+      <span>${weekday}<small>${date}</small></span></span>`;
+  });
+  dayTrack.innerHTML = labels.join("");
+  dayTrack.style.setProperty("--selected", selectedDay);
+  dayTrack.children[selectedDay].classList.add("selected");
+  dayTrack.setAttribute("aria-valuenow", selectedDay);
+  dayTrack.setAttribute(
+    "aria-valuetext",
+    selectedDay
+      ? local(daily.time[selectedDay] + 43200, {
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+        })
+      : "Today",
+  );
+  $("#earlier").disabled = selectedDay === 0;
+  $("#later").disabled = selectedDay === daily.time.length - 1;
+}
+
+function selectDay(index) {
+  if (index === selectedDay || index < 0 || index >= data.daily.time.length)
+    return;
+  const direction = Math.sign(index - selectedDay);
+  selectedDay = index;
+  offset = 0;
+  render(direction);
+}
+
+$("#earlier").onclick = () => selectDay(selectedDay - 1);
+$("#later").onclick = () => selectDay(selectedDay + 1);
+dayTrack.onkeydown = (event) => {
+  const positions = {
+    ArrowRight: selectedDay + 1,
+    ArrowUp: selectedDay + 1,
+    ArrowLeft: selectedDay - 1,
+    ArrowDown: selectedDay - 1,
+    Home: 0,
+    End: data.daily.time.length - 1,
+  };
+  if (Object.hasOwn(positions, event.key)) {
+    event.preventDefault();
+    selectDay(positions[event.key]);
+  }
+};
+
+dayTrack.onpointerdown = (event) => {
+  if (!event.isPrimary || event.button !== 0) return;
+  dayTrack.setPointerCapture(event.pointerId);
+  drag = event;
+};
+dayTrack.onpointermove = (event) => {
+  if (event.pointerId !== drag?.pointerId) return;
+  const dx = event.clientX - drag.clientX;
+  const step = dayTrack.clientWidth / data.daily.time.length;
+  const min = selectedDay === 0 ? 0 : -step;
+  const max = selectedDay === data.daily.time.length - 1 ? 0 : step;
+  dayTrack.style.setProperty("--drag", Math.min(max, Math.max(min, dx)) + "px");
+};
+dayTrack.onlostpointercapture = () => {
+  dayTrack.style.removeProperty("--drag");
+  drag = null;
+};
+dayTrack.onpointerup = (event) => {
+  if (event.pointerId !== drag?.pointerId) return;
+  const dx = event.clientX - drag.clientX;
+  const dy = event.clientY - drag.clientY;
+  drag = null;
+  if (Math.abs(dx) >= 24 && Math.abs(dx) > Math.abs(dy)) {
+    selectDay(selectedDay + Math.sign(dx));
+  } else if (Math.hypot(dx, dy) < 12) {
+    const rect = dayTrack.getBoundingClientRect();
+    selectDay(
+      Math.floor(
+        ((event.clientX - rect.left) / rect.width) * data.daily.time.length,
+      ),
+    );
+  }
+};
+
 function renderHours() {
   const h = data.hourly;
-  const count = compact.matches ? 5 : 7;
-  offset = Math.min(Math.max(0, offset), 24 - count);
+  const count = Math.min(availableHours, compact.matches ? 5 : 7);
+  offset = Math.min(Math.max(0, offset), availableHours - count);
   $("#prev").disabled = offset === 0;
-  $("#next").disabled = offset === 24 - count;
+  $("#next").disabled = offset === availableHours - count;
   const times = Array.from({ length: count }, (_, i) => hour + offset + i);
   const temperatures = times.map((i) => h.temperature_2m[i]);
   const low = Math.min(...temperatures);
@@ -126,7 +217,7 @@ function renderHours() {
     times
       .map(
         (i) => `<div class="hour">
-    ${i === hour ? "Now" : local(h.time[i], { hour: "numeric" })}
+    ${!selectedDay && i === hour ? "Now" : local(h.time[i], { hour: "numeric" })}
     ${weather(h.weather_code[i], h.is_day[i])}<b>${temp(h.temperature_2m[i])}</b></div>`,
       )
       .join("") +
@@ -137,7 +228,77 @@ function renderHours() {
     ${points.map(([x, y]) => `<path d="M${x} ${y}v.01" stroke-linecap="round" stroke-width="7" stroke="#b4d6ff" vector-effect="non-scaling-stroke"/>`).join("")}</svg>` +
     times.map((i) => pop(h.precipitation_probability[i])).join("");
 }
-function render() {
+function skyType(code) {
+  if (code <= 3) return ["clear", "fair", "partly", "overcast"][code];
+  if (code <= 48) return "fog";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
+  if (code >= 95) return "storm";
+  return "rain";
+}
+
+function showSky(code, daylight, direction) {
+  const container = $("#sky");
+  const previous = container.lastElementChild;
+  const light = daylight ? "day" : "night";
+  const sameWeather =
+    previous && condition(Number(previous.dataset.code)) === condition(code);
+  // Finish any earlier day change without restarting the cloud and rain loops.
+  if (direction && previous?.previousElementSibling) {
+    previous.getAnimations().forEach((animation) => animation.cancel());
+    previous.previousElementSibling.remove();
+  }
+  if (sameWeather && previous.dataset.light === light) return;
+
+  const sky = $("#sky-layer").content.firstElementChild.cloneNode(true);
+  renderSky(sky, code, light);
+  if (
+    !previous ||
+    sameWeather ||
+    !direction ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    container.replaceChildren(sky);
+    return;
+  }
+  container.append(sky);
+  const transition = sky.animate(
+    [
+      { opacity: 0, transform: `translateX(${-direction * 10}%) scale(1.2)` },
+      { opacity: 1, transform: "none" },
+    ],
+    { duration: 650, easing: "ease-out" },
+  );
+  transition.onfinish = () => previous.remove();
+}
+
+function renderSky(sky, code, light) {
+  const scene = skyType(code);
+  sky.toggleAttribute("data-covered", code >= 3);
+  sky.dataset.code = code;
+  sky.dataset.scene = scene;
+  sky.dataset.light = light;
+  const particles = sky.querySelector(".particles");
+
+  const snow = scene === "snow";
+  const stars = light === "night" && code <= 2;
+  const rain = scene === "rain" || scene === "storm";
+  if (!snow && !stars && !rain) return;
+  const heavy = [65, 67, 75, 82, 86].includes(code) || scene === "storm";
+  const count = heavy ? 100 : code >= 51 && code <= 57 ? 30 : 64;
+  const period = stars ? 2 : snow ? 5 : 0.7;
+  for (let i = 0; i < count; i++) {
+    const particle = document.createElement("i");
+    const duration = period * (0.7 + Math.random());
+    particle.style.left = Math.random() * 105 + "%";
+    if (stars) particle.style.top = Math.random() * 75 + "%";
+    particle.style.animationDuration = duration + "s";
+    particle.style.animationDelay = -Math.random() * duration + "s";
+    particle.style.opacity = 0.3 + Math.random() * 0.6;
+    particles.append(particle);
+  }
+}
+
+function render(direction = 0) {
   document
     .querySelectorAll("#units button")
     .forEach((button, i) =>
@@ -145,21 +306,37 @@ function render() {
     );
   if (!data) return;
   const { current: c, hourly: h, daily: d } = data;
-  hour = Math.max(
-    0,
-    h.time.findLastIndex((time) => time <= c.time),
-  );
+  const index = selectedDay;
+  const today = index === 0;
+  const time = today ? c.time : d.time[index] + 43200;
+  const code = today ? c.weather_code : d.weather_code[index];
+  const daylight = today ? c.is_day : true;
+  const high = d.temperature_2m_max[index];
+  const low = d.temperature_2m_min[index];
+  if (today) {
+    hour = Math.max(0, h.time.findLastIndex((t) => t <= c.time));
+    availableHours = 24;
+  } else {
+    // Match the local dates shown on the chart, including 23- and 25-hour days.
+    const date = new Intl.DateTimeFormat("en-US", { timeZone: data.timezone });
+    const selectedDate = date.format(time * 1000);
+    const dates = h.time.map((t) => date.format(t * 1000));
+    hour = dates.indexOf(selectedDate);
+    availableHours = dates.lastIndexOf(selectedDate) - hour + 1;
+  }
+  showSky(code, daylight, direction);
+  renderDayTrack();
   $("#city").textContent = place.name;
   $("#date").textContent =
-    local(c.time, { weekday: "long", month: "long", day: "numeric" }) +
+    local(time, { weekday: "long", month: "long", day: "numeric" }) +
     "  ·  " +
-    clock(c.time);
+    (today ? clock(time) : "Daily forecast");
   $("#current").innerHTML =
-    `<b>${temp(c.temperature_2m)}</b>${weather(c.weather_code, c.is_day)}
-    <div><strong>${condition(c.weather_code, c.is_day)}</strong>
-    <small>Feels like ${temp(c.apparent_temperature)}</small>
-    <small>H: ${temp(d.temperature_2m_max[0])} &nbsp; L: ${temp(d.temperature_2m_min[0])}</small></div>`;
-  $("#sun").innerHTML = [d.sunrise[0], d.sunset[0]]
+    `<b>${temp(today ? c.temperature_2m : high)}</b>${weather(code, daylight)}
+    <div><strong>${condition(code, daylight)}</strong>
+    <small>${today ? "Feels like " + temp(c.apparent_temperature) : "High " + temp(high) + " · Low " + temp(low)}</small>
+    <small>${today ? "H: " + temp(high) + " &nbsp; L: " + temp(low) : (d.precipitation_probability_max[index] ?? "–") + "% precipitation"}</small></div>`;
+  $("#sun").innerHTML = [d.sunrise[index], d.sunset[index]]
     .map(
       (t, i) =>
         `<span title="${i ? "Sunset" : "Sunrise"}">${icon(i ? "set" : "rise")}${t ? clock(t) : "–"}</span>`,
@@ -177,18 +354,24 @@ function render() {
       <b class="low">${temp(lo)}</b><div class="range"><i style="left:${(100 * (lo - min)) / range}%;width:${(100 * (hi - lo)) / range}%"></i></div><b>${temp(hi)}</b></div>`;
     })
     .join("");
-  const uv = Math.round(h.uv_index[hour]);
+  const uv = Math.round(today ? h.uv_index[hour] : d.uv_index_max[index]);
+  const wind = today ? c.wind_speed_10m : d.wind_speed_10m_max[index];
   const metrics = [
-    ["drop", "Humidity", c.relative_humidity_2m, "%"],
+    [
+      "drop",
+      today ? "Humidity" : "Avg humidity",
+      today ? c.relative_humidity_2m : d.relative_humidity_2m_mean[index],
+      "%",
+    ],
     [
       "wind",
-      "Wind",
-      Math.round(c.wind_speed_10m * (fahrenheit ? 0.621371 : 1)),
+      today ? "Wind" : "Max wind",
+      Math.round(wind * (fahrenheit ? 0.621371 : 1)),
       fahrenheit ? "mph" : "km/h",
     ],
     [
       "uv",
-      "UV index",
+      today ? "UV index" : "Max UV",
       uv,
       uv < 3
         ? "Low"
@@ -260,8 +443,11 @@ async function load(city, quiet = false) {
     });
     if (id !== request) return;
     place = city;
+    if (!quiet || data?.daily.time[0] !== forecast.daily.time[0]) {
+      selectedDay = 0;
+      offset = 0;
+    }
     data = forecast;
-    if (!quiet) offset = 0;
     if (!city.device) localStorage.city = JSON.stringify(city);
     render();
     notice("");
@@ -322,7 +508,7 @@ document.addEventListener("click", (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeSearch();
-  if (results.hidden) return;
+  if (results.hidden || !$("#search").contains(event.target)) return;
   if (event.target === input && event.key === "Enter")
     results.querySelector("button")?.click();
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
