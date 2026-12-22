@@ -125,15 +125,25 @@ function renderHourTrack() {
   hourTrack.setAttribute("aria-activedescendant", `hour-option-${selectedHour}`);
   $("#earlier").disabled = selectedHour === currentHour;
   $("#later").disabled = selectedHour === end;
-  requestAnimationFrame(() =>
-    hourTrack.querySelector(`[data-index="${selectedHour}"]`)?.scrollIntoView({
+  requestAnimationFrame(() => {
+    const option = hourTrack.querySelector(`[data-index="${selectedHour}"]`);
+    if (!option) return;
+    const trackBox = hourTrack.getBoundingClientRect();
+    const optionBox = option.getBoundingClientRect();
+    const left = hourTrack.scrollLeft + optionBox.left - trackBox.left;
+    const right = left + optionBox.width;
+    let target = hourTrack.scrollLeft;
+    if (left < target) target = left;
+    else if (right > target + hourTrack.clientWidth)
+      target = right - hourTrack.clientWidth;
+    else return;
+    hourTrack.scrollTo({
+      left: target,
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "auto"
         : "smooth",
-      block: "nearest",
-      inline: "nearest",
-    }),
-  );
+    });
+  });
 }
 
 function selectHour(index) {
