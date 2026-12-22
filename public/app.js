@@ -300,13 +300,18 @@ function render(direction = 0) {
     0,
     d.time.findLastIndex((t) => t <= h.time[selectedHour]),
   );
-  const time = h.time[selectedHour];
-  const code = h.weather_code[selectedHour];
-  const daylight = h.is_day[selectedHour];
+  const now = selectedHour === currentHour;
+  const time = now ? c.time : h.time[selectedHour];
+  const code = now ? c.weather_code : h.weather_code[selectedHour];
+  const daylight = now ? c.is_day : h.is_day[selectedHour];
   const high = d.temperature_2m_max[index];
   const low = d.temperature_2m_min[index];
-  const apparent =
-    h.apparent_temperature?.[selectedHour] ?? h.temperature_2m[selectedHour];
+  const temperature = now
+    ? c.temperature_2m
+    : h.temperature_2m[selectedHour];
+  const apparent = now
+    ? c.apparent_temperature
+    : (h.apparent_temperature?.[selectedHour] ?? temperature);
   showSky(code, daylight, direction);
   renderHourTrack();
   $("#city").textContent = place.name;
@@ -315,7 +320,7 @@ function render(direction = 0) {
     "  ·  " +
     clock(time);
   $("#current").innerHTML =
-    `<b>${temp(h.temperature_2m[selectedHour])}</b>${weather(code, daylight)}
+    `<b>${temp(temperature)}</b>${weather(code, daylight)}
     <div><strong>${condition(code, daylight)}</strong>
     <small>Feels like ${temp(apparent)}</small>
     <small>H: ${temp(high)} &nbsp; L: ${temp(low)}</small></div>`;
@@ -338,12 +343,16 @@ function render(direction = 0) {
     })
     .join("");
   const uv = Math.round(h.uv_index[selectedHour] ?? 0);
-  const wind = h.wind_speed_10m[selectedHour] ?? 0;
+  const wind = now
+    ? c.wind_speed_10m
+    : (h.wind_speed_10m[selectedHour] ?? 0);
   const metrics = [
     [
       "drop",
       "Humidity",
-      h.relative_humidity_2m[selectedHour] ?? "–",
+      now
+        ? c.relative_humidity_2m
+        : (h.relative_humidity_2m[selectedHour] ?? "–"),
       "%",
     ],
     [
