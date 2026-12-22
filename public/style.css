@@ -432,100 +432,94 @@ h2 button {
   color: #83bcff;
   font-size: 13px;
 }
-#day-picker {
+#hour-picker {
   grid-column: 1/-1;
   display: flex;
   align-items: center;
   padding: 9px;
   gap: 6px;
 }
-#day-picker button {
+#hour-picker > button {
   width: 36px;
-  height: 44px;
+  height: 62px;
   border-radius: 10px;
+  flex-shrink: 0;
 }
-#day-track {
-  position: relative;
-  isolation: isolate;
+#hour-track {
   flex: 1;
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  user-select: none;
-  touch-action: pan-y pinch-zoom;
-  cursor: pointer;
-  border-radius: 14px;
-}
-#day-track::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  width: calc(100% / 7);
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(115deg, #285baf, #316ad1);
-  box-shadow: inset 0 0 0 1px #6099ff;
-  transform: translateX(calc(var(--selected) * 100% + var(--drag, 0px)));
-  transition: transform 0.38s cubic-bezier(0.2, 0.75, 0.3, 1);
-}
-#day-track:active::before {
-  transition: none;
-}
-.day-stop {
   display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 0;
-  font-size: 15px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  user-select: none;
+  border-radius: 14px;
+  outline-offset: 3px;
+}
+#hour-track::-webkit-scrollbar {
+  display: none;
+}
+.hour-stop {
+  flex: 0 0 calc(100% / 7);
+  scroll-snap-align: center;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 84px;
+  padding: 7px 2px;
+  font-size: 14px;
   font-weight: 600;
   border-radius: inherit;
+  color: white;
 }
-.day-stop:not(.selected):hover {
+.hour-stop:not([aria-selected="true"]):hover {
   background: #91baff12;
 }
-.day-stop small {
+.hour-stop[aria-selected="true"] {
+  background: linear-gradient(115deg, #285baf, #316ad1);
+  box-shadow: inset 0 0 0 1px #6099ff;
+}
+.hour-stop small {
   display: block;
   font-weight: 400;
   color: var(--muted);
 }
-.day-stop.selected small {
+.hour-stop[aria-selected="true"] small {
   color: #e4efff;
 }
-.day-stop .weather {
-  width: 35px;
+.hour-stop .weather {
+  width: 34px;
+}
+.hour-stop b {
+  font-size: 16px;
 }
 @media (max-width: 840px) {
-  #day-picker {
+  #hour-picker {
     padding: 6px;
     gap: 0;
   }
-  #day-picker button {
+  #hour-picker > button {
     width: 26px;
   }
-  .day-stop {
-    flex-direction: column-reverse;
-    gap: 3px;
-    padding: 7px 0;
+  .hour-stop {
+    flex-basis: calc(100% / 4);
+    min-height: 78px;
     font-size: 13px;
   }
-  .day-stop .weather {
-    width: 28px;
+  .hour-stop .weather {
+    width: 29px;
   }
-  .day-stop small {
+  .hour-stop small {
     display: none;
   }
 }
 @media (max-width: 500px) {
-  #day-picker button {
+  #hour-picker > button {
     display: none;
   }
-  .day-stop {
+  .hour-stop {
     font-size: 12px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #day-track::before {
-    transition: none;
   }
 }
 #weekly {
