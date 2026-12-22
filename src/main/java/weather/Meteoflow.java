@@ -92,7 +92,7 @@ public class Meteoflow {
                 "https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
                 + "&timezone=auto&timeformat=unixtime"
                 + "&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,relative_humidity_2m"
-                + "&hourly=temperature_2m,weather_code,is_day,precipitation_probability,uv_index"
+                + "&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,precipitation_probability,uv_index"
                 + "&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset,precipitation_probability_max"
                 + ",relative_humidity_2m_mean,wind_speed_10m_max,uv_index_max",
                 lat, lon);

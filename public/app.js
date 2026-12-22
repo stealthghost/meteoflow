@@ -88,8 +88,9 @@ let place = JSON.parse(localStorage.city || "null") || {
   longitude: 103.85007,
 };
 let data,
-  hour,
-  availableHours,
+  currentHour = 0,
+  selectedHour = null,
+  availableHours = 0,
   offset = 0;
 let fahrenheit = localStorage.unit === "F";
 const temp = (c) => Math.round(fahrenheit ? c * 1.8 + 32 : c) + "°";
@@ -102,93 +103,70 @@ const clock = (time) => local(time, { hour: "numeric", minute: "2-digit" });
 const pop = (value) =>
   `<span class="pop"><svg width="10" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="${paths.drop}"/></svg>${value ?? "–"}%</span>`;
 const compact = matchMedia("(max-width:650px)");
-const dayTrack = $("#day-track");
-let selectedDay = 0;
-let drag = null;
+const hourTrack = $("#hour-track");
 
-function renderDayTrack() {
-  const daily = data.daily;
-  const labels = daily.time.map((time, index) => {
-    const weekday = index ? local(time + 43200, { weekday: "short" }) : "Today";
-    const date = local(time + 43200, { month: "short", day: "numeric" });
-    return `<span class="day-stop">${weather(daily.weather_code[index])}
-      <span>${weekday}<small>${date}</small></span></span>`;
-  });
-  dayTrack.innerHTML = labels.join("");
-  dayTrack.style.setProperty("--selected", selectedDay);
-  dayTrack.children[selectedDay].classList.add("selected");
-  dayTrack.setAttribute("aria-valuenow", selectedDay);
-  dayTrack.setAttribute(
-    "aria-valuetext",
-    selectedDay
-      ? local(daily.time[selectedDay] + 43200, {
-          weekday: "long",
-          month: "long",
-          day: "numeric",
-        })
-      : "Today",
-  );
-  $("#earlier").disabled = selectedDay === 0;
-  $("#later").disabled = selectedDay === daily.time.length - 1;
+function lastSliderHour() {
+  return Math.min(currentHour + 23, data.hourly.time.length - 1);
 }
 
-function selectDay(index) {
-  if (index === selectedDay || index < 0 || index >= data.daily.time.length)
+function renderHourTrack() {
+  const h = data.hourly;
+  const end = lastSliderHour();
+  const count = end - currentHour + 1;
+  hourTrack.innerHTML = Array.from({ length: count }, (_, position) => {
+    const index = currentHour + position;
+    const time = h.time[index];
+    return `<button type="button" class="hour-stop" role="option" tabindex="-1"
+      id="hour-option-${index}" aria-selected="${index === selectedHour}"
+      aria-posinset="${position + 1}" aria-setsize="${count}" data-index="${index}">
+      <span>${index === currentHour ? "Now" : local(time, { hour: "numeric" })}<small>${local(time, { weekday: "short" })}</small></span>
+      ${weather(h.weather_code[index], h.is_day[index])}<b>${temp(h.temperature_2m[index])}</b></button>`;
+  }).join("");
+  hourTrack.setAttribute("aria-activedescendant", `hour-option-${selectedHour}`);
+  $("#earlier").disabled = selectedHour === currentHour;
+  $("#later").disabled = selectedHour === end;
+  requestAnimationFrame(() =>
+    hourTrack.querySelector(`[data-index="${selectedHour}"]`)?.scrollIntoView({
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "nearest",
+      inline: "nearest",
+    }),
+  );
+}
+
+function selectHour(index) {
+  if (
+    index === selectedHour ||
+    index < currentHour ||
+    index > lastSliderHour()
+  )
     return;
-  const direction = Math.sign(index - selectedDay);
-  selectedDay = index;
-  offset = 0;
+  const direction = Math.sign(index - selectedHour);
+  selectedHour = index;
+  offset = index - currentHour;
   render(direction);
 }
 
-$("#earlier").onclick = () => selectDay(selectedDay - 1);
-$("#later").onclick = () => selectDay(selectedDay + 1);
-dayTrack.onkeydown = (event) => {
+$("#earlier").onclick = () => selectHour(selectedHour - 1);
+$("#later").onclick = () => selectHour(selectedHour + 1);
+hourTrack.onclick = (event) => {
+  const option = event.target.closest(".hour-stop");
+  if (option) selectHour(Number(option.dataset.index));
+};
+hourTrack.onkeydown = (event) => {
   const positions = {
-    ArrowRight: selectedDay + 1,
-    ArrowUp: selectedDay + 1,
-    ArrowLeft: selectedDay - 1,
-    ArrowDown: selectedDay - 1,
-    Home: 0,
-    End: data.daily.time.length - 1,
+    ArrowRight: selectedHour + 1,
+    ArrowUp: selectedHour + 1,
+    ArrowLeft: selectedHour - 1,
+    ArrowDown: selectedHour - 1,
+    Home: currentHour,
+    End: lastSliderHour(),
   };
   if (Object.hasOwn(positions, event.key)) {
     event.preventDefault();
-    selectDay(positions[event.key]);
-  }
-};
-
-dayTrack.onpointerdown = (event) => {
-  if (!event.isPrimary || event.button !== 0) return;
-  dayTrack.setPointerCapture(event.pointerId);
-  drag = event;
-};
-dayTrack.onpointermove = (event) => {
-  if (event.pointerId !== drag?.pointerId) return;
-  const dx = event.clientX - drag.clientX;
-  const step = dayTrack.clientWidth / data.daily.time.length;
-  const min = selectedDay === 0 ? 0 : -step;
-  const max = selectedDay === data.daily.time.length - 1 ? 0 : step;
-  dayTrack.style.setProperty("--drag", Math.min(max, Math.max(min, dx)) + "px");
-};
-dayTrack.onlostpointercapture = () => {
-  dayTrack.style.removeProperty("--drag");
-  drag = null;
-};
-dayTrack.onpointerup = (event) => {
-  if (event.pointerId !== drag?.pointerId) return;
-  const dx = event.clientX - drag.clientX;
-  const dy = event.clientY - drag.clientY;
-  drag = null;
-  if (Math.abs(dx) >= 24 && Math.abs(dx) > Math.abs(dy)) {
-    selectDay(selectedDay + Math.sign(dx));
-  } else if (Math.hypot(dx, dy) < 12) {
-    const rect = dayTrack.getBoundingClientRect();
-    selectDay(
-      Math.floor(
-        ((event.clientX - rect.left) / rect.width) * data.daily.time.length,
-      ),
-    );
+    selectHour(positions[event.key]);
   }
 };
 
@@ -198,7 +176,10 @@ function renderHours() {
   offset = Math.min(Math.max(0, offset), availableHours - count);
   $("#prev").disabled = offset === 0;
   $("#next").disabled = offset === availableHours - count;
-  const times = Array.from({ length: count }, (_, i) => hour + offset + i);
+  const times = Array.from(
+    { length: count },
+    (_, i) => currentHour + offset + i,
+  );
   const temperatures = times.map((i) => h.temperature_2m[i]);
   const low = Math.min(...temperatures);
   const span = Math.max(3, Math.max(...temperatures) - low);
@@ -217,7 +198,7 @@ function renderHours() {
     times
       .map(
         (i) => `<div class="hour">
-    ${!selectedDay && i === hour ? "Now" : local(h.time[i], { hour: "numeric" })}
+    ${i === currentHour ? "Now" : local(h.time[i], { hour: "numeric" })}
     ${weather(h.weather_code[i], h.is_day[i])}<b>${temp(h.temperature_2m[i])}</b></div>`,
       )
       .join("") +
@@ -306,36 +287,38 @@ function render(direction = 0) {
     );
   if (!data) return;
   const { current: c, hourly: h, daily: d } = data;
-  const index = selectedDay;
-  const today = index === 0;
-  const time = today ? c.time : d.time[index] + 43200;
-  const code = today ? c.weather_code : d.weather_code[index];
-  const daylight = today ? c.is_day : true;
+  currentHour = Math.max(0, h.time.findLastIndex((t) => t <= c.time));
+  const lastHour = lastSliderHour();
+  if (
+    selectedHour === null ||
+    selectedHour < currentHour ||
+    selectedHour > lastHour
+  )
+    selectedHour = currentHour;
+  availableHours = lastHour - currentHour + 1;
+  const index = Math.max(
+    0,
+    d.time.findLastIndex((t) => t <= h.time[selectedHour]),
+  );
+  const time = h.time[selectedHour];
+  const code = h.weather_code[selectedHour];
+  const daylight = h.is_day[selectedHour];
   const high = d.temperature_2m_max[index];
   const low = d.temperature_2m_min[index];
-  if (today) {
-    hour = Math.max(0, h.time.findLastIndex((t) => t <= c.time));
-    availableHours = 24;
-  } else {
-    // Match the local dates shown on the chart, including 23- and 25-hour days.
-    const date = new Intl.DateTimeFormat("en-US", { timeZone: data.timezone });
-    const selectedDate = date.format(time * 1000);
-    const dates = h.time.map((t) => date.format(t * 1000));
-    hour = dates.indexOf(selectedDate);
-    availableHours = dates.lastIndexOf(selectedDate) - hour + 1;
-  }
+  const apparent =
+    h.apparent_temperature?.[selectedHour] ?? h.temperature_2m[selectedHour];
   showSky(code, daylight, direction);
-  renderDayTrack();
+  renderHourTrack();
   $("#city").textContent = place.name;
   $("#date").textContent =
     local(time, { weekday: "long", month: "long", day: "numeric" }) +
     "  ·  " +
-    (today ? clock(time) : "Daily forecast");
+    clock(time);
   $("#current").innerHTML =
-    `<b>${temp(today ? c.temperature_2m : high)}</b>${weather(code, daylight)}
+    `<b>${temp(h.temperature_2m[selectedHour])}</b>${weather(code, daylight)}
     <div><strong>${condition(code, daylight)}</strong>
-    <small>${today ? "Feels like " + temp(c.apparent_temperature) : "High " + temp(high) + " · Low " + temp(low)}</small>
-    <small>${today ? "H: " + temp(high) + " &nbsp; L: " + temp(low) : (d.precipitation_probability_max[index] ?? "–") + "% precipitation"}</small></div>`;
+    <small>Feels like ${temp(apparent)}</small>
+    <small>H: ${temp(high)} &nbsp; L: ${temp(low)}</small></div>`;
   $("#sun").innerHTML = [d.sunrise[index], d.sunset[index]]
     .map(
       (t, i) =>
@@ -354,24 +337,24 @@ function render(direction = 0) {
       <b class="low">${temp(lo)}</b><div class="range"><i style="left:${(100 * (lo - min)) / range}%;width:${(100 * (hi - lo)) / range}%"></i></div><b>${temp(hi)}</b></div>`;
     })
     .join("");
-  const uv = Math.round(today ? h.uv_index[hour] : d.uv_index_max[index]);
-  const wind = today ? c.wind_speed_10m : d.wind_speed_10m_max[index];
+  const uv = Math.round(h.uv_index[selectedHour] ?? 0);
+  const wind = h.wind_speed_10m[selectedHour] ?? 0;
   const metrics = [
     [
       "drop",
-      today ? "Humidity" : "Avg humidity",
-      today ? c.relative_humidity_2m : d.relative_humidity_2m_mean[index],
+      "Humidity",
+      h.relative_humidity_2m[selectedHour] ?? "–",
       "%",
     ],
     [
       "wind",
-      today ? "Wind" : "Max wind",
+      "Wind",
       Math.round(wind * (fahrenheit ? 0.621371 : 1)),
       fahrenheit ? "mph" : "km/h",
     ],
     [
       "uv",
-      today ? "UV index" : "Max UV",
+      "UV index",
       uv,
       uv < 3
         ? "Low"
@@ -444,7 +427,7 @@ async function load(city, quiet = false) {
     if (id !== request) return;
     place = city;
     if (!quiet || data?.daily.time[0] !== forecast.daily.time[0]) {
-      selectedDay = 0;
+      selectedHour = null;
       offset = 0;
     }
     data = forecast;

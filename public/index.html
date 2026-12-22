@@ -60,18 +60,15 @@
       <div id="current"></div>
       <div id="sun"></div>
     </section>
-    <section id="day-picker" aria-label="7-day forecast slider">
-      <button id="earlier" data-icon="prev" aria-label="Previous day"></button>
+    <section id="hour-picker" aria-label="Hourly forecast slider">
+      <button id="earlier" data-icon="prev" aria-label="Previous hour"></button>
       <div
-        id="day-track"
-        role="slider"
+        id="hour-track"
+        role="listbox"
         tabindex="0"
-        aria-label="Forecast day"
-        aria-valuemin="0"
-        aria-valuemax="6"
-        aria-valuenow="0"
+        aria-label="Forecast hour"
       ></div>
-      <button id="later" data-icon="next" aria-label="Next day"></button>
+      <button id="later" data-icon="next" aria-label="Next hour"></button>
     </section>
     <div id="details"></div>
     <section id="hourly">
