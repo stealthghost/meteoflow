@@ -1,5 +1,22 @@
 # Meteoflow
 
+## Docker Compose
+
+From the repository root, build and start both Alpine Linux containers with Docker Compose v2 or later.
+
+```sh
+docker compose up --build -d --wait
+docker compose ps
+```
+
+Open http://localhost:8080. Set PORT to change the published host port. The Node.js frontend proxies REST calls to Spring Boot at `http://backend:8080` over the Compose network. Only the frontend publishes a host port. Compose waits for the backend health check before starting the frontend.
+
+The frontend and backend are separate Dockerfile targets. For an independently hosted backend, set BACKEND_URL on the frontend to its HTTP origin. Compose passes an optional OPENMETEO_API_KEY from the host environment to the backend at runtime.
+
+Stop and remove both containers with `docker compose down`.
+
+## Local development
+
 Run with Java 17, Maven 3.9 and Node.js 22 or 24.
 
 ```sh
