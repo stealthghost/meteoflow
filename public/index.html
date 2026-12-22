@@ -46,11 +46,18 @@
   <div id="status" role="status">Loading forecast…</div>
   <main hidden>
     <section id="hero">
+      <div id="sky" aria-hidden="true">
+        <div id="orb"></div>
+        <div id="particles"></div>
+        <div class="clouds"></div>
+        <div class="clouds near"></div>
+      </div>
       <h1><i data-icon="pin"></i><span id="city"></span></h1>
       <div id="date"></div>
       <div id="current"></div>
       <div id="sun"></div>
     </section>
+    <div id="details"></div>
     <section id="hourly">
       <h2>
         <i data-icon="clock"></i>Hourly forecast
@@ -63,7 +70,6 @@
       <h2><i data-icon="calendar"></i>7-day forecast</h2>
       <div id="days"></div>
     </section>
-    <div id="details"></div>
   </main>
   <footer>
     Weather data by <a href="https://open-meteo.com/">Open-Meteo</a> · Locations

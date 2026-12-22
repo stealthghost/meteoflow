@@ -137,6 +137,45 @@ function renderHours() {
     ${points.map(([x, y]) => `<path d="M${x} ${y}v.01" stroke-linecap="round" stroke-width="7" stroke="#b4d6ff" vector-effect="non-scaling-stroke"/>`).join("")}</svg>` +
     times.map((i) => pop(h.precipitation_probability[i])).join("");
 }
+function skyType(code) {
+  if (code <= 3) return ["clear", "fair", "partly", "overcast"][code];
+  if (code <= 48) return "fog";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
+  if (code >= 95) return "storm";
+  return "rain";
+}
+
+function renderSky({ weather_code: code, is_day: day }) {
+  const sky = $("#sky");
+  const scene = skyType(code);
+  const light = day ? "day" : "night";
+  if (sky.dataset.code === String(code) && sky.dataset.light === light) return;
+  sky.toggleAttribute("data-covered", code >= 3);
+  sky.dataset.code = code;
+  sky.dataset.scene = scene;
+  sky.dataset.light = light;
+  const particles = $("#particles");
+  particles.replaceChildren();
+
+  const snow = scene === "snow";
+  const stars = !day && code <= 2;
+  const rain = scene === "rain" || scene === "storm";
+  if (!snow && !stars && !rain) return;
+  const heavy = [65, 67, 75, 82, 86].includes(code) || scene === "storm";
+  const count = heavy ? 100 : code >= 51 && code <= 57 ? 30 : 64;
+  const period = stars ? 2 : snow ? 5 : 0.7;
+  for (let i = 0; i < count; i++) {
+    const particle = document.createElement("i");
+    const duration = period * (0.7 + Math.random());
+    particle.style.left = Math.random() * 105 + "%";
+    if (stars) particle.style.top = Math.random() * 75 + "%";
+    particle.style.animationDuration = duration + "s";
+    particle.style.animationDelay = -Math.random() * duration + "s";
+    particle.style.opacity = 0.3 + Math.random() * 0.6;
+    particles.append(particle);
+  }
+}
+
 function render() {
   document
     .querySelectorAll("#units button")
@@ -149,6 +188,7 @@ function render() {
     0,
     h.time.findLastIndex((time) => time <= c.time),
   );
+  renderSky(c);
   $("#city").textContent = place.name;
   $("#date").textContent =
     local(c.time, { weekday: "long", month: "long", day: "numeric" }) +
