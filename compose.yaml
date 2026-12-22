@@ -11,6 +11,7 @@ services:
       timeout: 3s
       retries: 10
   frontend:
+    init: true
     build:
       context: .
       target: frontend
