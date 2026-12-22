@@ -508,7 +508,7 @@ document.addEventListener("click", (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeSearch();
-  if (results.hidden) return;
+  if (results.hidden || !$("#search").contains(event.target)) return;
   if (event.target === input && event.key === "Enter")
     results.querySelector("button")?.click();
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
