@@ -240,26 +240,26 @@ function showSky(code, daylight, direction) {
   const container = $("#sky");
   const previous = container.lastElementChild;
   const light = daylight ? "day" : "night";
-  if (
-    !direction &&
-    previous?.dataset.code === String(code) &&
-    previous.dataset.light === light
-  )
-    return;
+  const sameWeather =
+    previous && condition(Number(previous.dataset.code)) === condition(code);
+  // Finish any earlier day change without restarting the cloud and rain loops.
+  if (direction && previous?.previousElementSibling) {
+    previous.getAnimations().forEach((animation) => animation.cancel());
+    previous.previousElementSibling.remove();
+  }
+  if (sameWeather && previous.dataset.light === light) return;
 
   const sky = $("#sky-layer").content.firstElementChild.cloneNode(true);
   renderSky(sky, code, light);
   if (
     !previous ||
+    sameWeather ||
     !direction ||
     matchMedia("(prefers-reduced-motion: reduce)").matches
   ) {
     container.replaceChildren(sky);
     return;
   }
-  // Retain just the most recent scene if the user moves again mid-transition.
-  previous.getAnimations().forEach((animation) => animation.cancel());
-  previous.previousElementSibling?.remove();
   container.append(sky);
   const transition = sky.animate(
     [
