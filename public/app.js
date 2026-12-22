@@ -89,6 +89,7 @@ let place = JSON.parse(localStorage.city || "null") || {
 };
 let data,
   hour,
+  availableHours,
   offset = 0;
 let fahrenheit = localStorage.unit === "F";
 const temp = (c) => Math.round(fahrenheit ? c * 1.8 + 32 : c) + "°";
@@ -193,15 +194,10 @@ dayTrack.onpointerup = (event) => {
 
 function renderHours() {
   const h = data.hourly;
-  const end = data.daily.time[selectedDay + 1];
-  const available =
-    selectedDay === 0
-      ? 24
-      : (end ? h.time.findIndex((t) => t >= end) : h.time.length) - hour;
-  const count = Math.min(available, compact.matches ? 5 : 7);
-  offset = Math.min(Math.max(0, offset), available - count);
+  const count = Math.min(availableHours, compact.matches ? 5 : 7);
+  offset = Math.min(Math.max(0, offset), availableHours - count);
   $("#prev").disabled = offset === 0;
-  $("#next").disabled = offset === available - count;
+  $("#next").disabled = offset === availableHours - count;
   const times = Array.from({ length: count }, (_, i) => hour + offset + i);
   const temperatures = times.map((i) => h.temperature_2m[i]);
   const low = Math.min(...temperatures);
@@ -317,9 +313,17 @@ function render(direction = 0) {
   const daylight = today ? c.is_day : true;
   const high = d.temperature_2m_max[index];
   const low = d.temperature_2m_min[index];
-  hour = today
-    ? Math.max(0, h.time.findLastIndex((t) => t <= c.time))
-    : h.time.findIndex((t) => t >= d.time[index]);
+  if (today) {
+    hour = Math.max(0, h.time.findLastIndex((t) => t <= c.time));
+    availableHours = 24;
+  } else {
+    // Match the local dates shown on the chart, including 23- and 25-hour days.
+    const date = new Intl.DateTimeFormat("en-US", { timeZone: data.timezone });
+    const selectedDate = date.format(time * 1000);
+    const dates = h.time.map((t) => date.format(t * 1000));
+    hour = dates.indexOf(selectedDate);
+    availableHours = dates.lastIndexOf(selectedDate) - hour + 1;
+  }
   showSky(code, daylight, direction);
   renderDayTrack();
   $("#city").textContent = place.name;
