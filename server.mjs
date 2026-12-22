@@ -19,19 +19,23 @@ for (const [file, type] of Object.entries({
   });
 }
 
-const backend = spawn(
-  "java",
-  [
-    "-jar",
-    "target/meteoflow-1.0.jar",
-    "--server.address=127.0.0.1",
-    "--server.port=" + apiPort,
-  ],
-  { stdio: "inherit" },
-);
-backend.once("exit", (code) => process.exit(code ?? 1));
-for (const signal of ["SIGINT", "SIGTERM"])
-  process.on(signal, () => backend.kill());
+const backendUrl = process.env.BACKEND_URL || `http://127.0.0.1:${apiPort}`;
+let backend;
+if (!process.env.BACKEND_URL) {
+  backend = spawn(
+    "java",
+    [
+      "-jar",
+      "target/meteoflow-1.0.jar",
+      "--server.address=127.0.0.1",
+      "--server.port=" + apiPort,
+    ],
+    { stdio: "inherit" },
+  );
+  backend.once("exit", (code) => process.exit(code ?? 1));
+  for (const signal of ["SIGINT", "SIGTERM"])
+    process.on(signal, () => backend.kill());
+}
 
 const server = createServer(async (req, res) => {
   try {
@@ -44,7 +48,7 @@ const server = createServer(async (req, res) => {
     if (!["/api/forecast", "/api/search"].includes(url.pathname))
       return res.writeHead(404).end();
     const upstream = await fetch(
-      "http://127.0.0.1:" + apiPort + url.pathname.slice(4) + url.search,
+      new URL(url.pathname.slice(4) + url.search, backendUrl),
       { signal: AbortSignal.timeout(15000) },
     );
     const body = await upstream.text();
@@ -63,6 +67,7 @@ const server = createServer(async (req, res) => {
 });
 server.on("error", (error) => {
   console.error(error);
-  backend.kill();
+  if (backend) backend.kill();
+  else process.exit(1);
 });
 server.listen(port, "0.0.0.0");

@@ -68,6 +68,11 @@ public class Meteoflow {
         return client.get().uri(url, params).retrieve().body(JsonNode.class);
     }
 
+    @GetMapping("/health")
+    public ResponseEntity<Void> health() {
+        return ResponseEntity.ok().build();
+    }
+
     @GetMapping("/search")
     public ResponseEntity<JsonNode> search(@RequestParam String name) {
         name = name.strip();
