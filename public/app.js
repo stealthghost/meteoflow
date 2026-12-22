@@ -163,7 +163,9 @@ $("#earlier").onclick = () => selectHour(selectedHour - 1);
 $("#later").onclick = () => selectHour(selectedHour + 1);
 hourTrack.onclick = (event) => {
   const option = event.target.closest(".hour-stop");
-  if (option) selectHour(Number(option.dataset.index));
+  if (!option) return;
+  selectHour(Number(option.dataset.index));
+  hourTrack.focus({ preventScroll: true });
 };
 hourTrack.onkeydown = (event) => {
   const positions = {
