@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Meteoflow · Weather</title>
+  <link rel="stylesheet" href="/style.css" />
+  <script defer src="/app.js"></script>
+  <header>
+    <strong
+      ><svg
+        width="43"
+        height="36"
+        viewBox="0 0 44 36"
+        fill="none"
+        stroke-linecap="round"
+        stroke-width="3.8"
+      >
+        <path
+          stroke="#91d7ff"
+          d="M5 20a7 7 0 0 1 6-10A11 11 0 0 1 32 12a7 7 0 0 1 2 14h-8"
+        />
+        <path
+          stroke="#669cff"
+          d="M2 26h13a4 4 0 1 0-4-5M9 33h10a6 6 0 0 0 6-6"
+        /></svg
+      >Meteoflow</strong
+    >
+    <div id="search">
+      <i data-icon="search"></i
+      ><input
+        maxlength="100"
+        aria-label="Search city"
+        autocomplete="off"
+        placeholder="Search city…"
+      />
+      <div id="results" hidden></div>
+    </div>
+    <button
+      id="locate"
+      aria-label="Use my location"
+      title="Use my location"
+      data-icon="locate"
+    ></button>
+    <div id="units"><button>°C</button><button>°F</button></div>
+  </header>
+  <div id="status" role="status">Loading forecast…</div>
+  <main hidden>
+    <section id="hero">
+      <h1><i data-icon="pin"></i><span id="city"></span></h1>
+      <div id="date"></div>
+      <div id="current"></div>
+      <div id="sun"></div>
+    </section>
+    <section id="hourly">
+      <h2>
+        <i data-icon="clock"></i>Hourly forecast
+        <button id="prev" aria-label="Earlier hours" data-icon="prev"></button>
+        <button id="next" aria-label="Later hours" data-icon="next"></button>
+      </h2>
+      <div id="hours"></div>
+    </section>
+    <section id="weekly">
+      <h2><i data-icon="calendar"></i>7-day forecast</h2>
+      <div id="days"></div>
+    </section>
+    <div id="details"></div>
+  </main>
+  <footer>
+    Weather data by <a href="https://open-meteo.com/">Open-Meteo</a> · Locations
+    by <a href="https://www.geonames.org/">GeoNames</a>
+  </footer>
+</html>
